@@ -1,0 +1,118 @@
+# Publica Taller PDF en IONOS (https://pdf.colegiosanjuandeavila.com/) al fusionar en main.
+# Compila dist/taller-pdf, pasa las pruebas del visor y sube los archivos por SFTP.
+# Solo se suben los archivos de la app (código, librerías, fuentes, iconos): ningún documento de nadie.
+#
+# Configuración (GitHub › Settings › Secrets and variables › Actions):
+#   Secrets (obligatorios):  IONOS_SFTP_HOST, IONOS_SFTP_USER, IONOS_SFTP_PASSWORD
+#   Secret (recomendado):    IONOS_SFTP_KNOWN_HOSTS  → huella del servidor (ver docs/DESARROLLO.md)
+#   Variables (opcionales):  IONOS_SFTP_DIR (por defecto /: el usuario SFTP ya entra en la carpeta /pdf del espacio web), IONOS_SFTP_PORT (por defecto 22)
+name: Publicar en IONOS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'build/**'
+      - 'afirma/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/publicar-ionos.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publicar-ionos
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Instalar dependencias
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+
+      - name: Compilar dist/taller-pdf
+        run: npm run build
+
+      - name: Pruebas del visor
+        run: |
+          if ! node -e "process.exit(require('./package.json').scripts['test:visor'] ? 0 : 1)"; then
+            echo "No hay prueba del visor en esta versión; se omite."; exit 0
+          fi
+          npx playwright install --with-deps chromium
+          python3 build/serve.py dist/taller-pdf &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+          mkdir -p tests/out
+          npm run test:visor
+
+      - name: Comprobar datos de acceso
+        env:
+          HOST: ${{ secrets.IONOS_SFTP_HOST }}
+          USER_: ${{ secrets.IONOS_SFTP_USER }}
+          PASS: ${{ secrets.IONOS_SFTP_PASSWORD }}
+        run: |
+          if [ -z "$HOST" ] || [ -z "$USER_" ] || [ -z "$PASS" ]; then
+            echo "::error::Faltan los secrets IONOS_SFTP_HOST, IONOS_SFTP_USER o IONOS_SFTP_PASSWORD (Settings › Secrets and variables › Actions)."
+            exit 1
+          fi
+
+      - name: Huella del servidor SFTP
+        env:
+          HOST: ${{ secrets.IONOS_SFTP_HOST }}
+          PORT: ${{ vars.IONOS_SFTP_PORT || '22' }}
+          KNOWN: ${{ secrets.IONOS_SFTP_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          if [ -n "$KNOWN" ]; then
+            printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          else
+            echo "::warning::No hay IONOS_SFTP_KNOWN_HOSTS: se acepta la huella que dé el servidor ahora. Añade el secret para comprobarla siempre."
+            ssh-keyscan -p "$PORT" -H "$HOST" > ~/.ssh/known_hosts 2>/dev/null
+          fi
+          chmod 600 ~/.ssh/known_hosts
+          test -s ~/.ssh/known_hosts || { echo "::error::No se ha podido obtener la huella de $HOST"; exit 1; }
+
+      - name: Subir a IONOS por SFTP
+        env:
+          HOST: ${{ secrets.IONOS_SFTP_HOST }}
+          USER_: ${{ secrets.IONOS_SFTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.IONOS_SFTP_PASSWORD }}
+          PORT: ${{ vars.IONOS_SFTP_PORT || '22' }}
+          DIR: ${{ vars.IONOS_SFTP_DIR || '/' }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp >/dev/null
+          # Primero todo menos index.html y sw.js; al final esos dos, para que nadie cargue una
+          # página nueva que apunte a archivos que aún no han llegado. No se borra nada del servidor.
+          lftp --env-password -p "$PORT" "sftp://$USER_@$HOST" <<EOF
+          set sftp:auto-confirm no
+          set net:max-retries 3
+          set net:timeout 30
+          set cmd:fail-exit yes
+          mkdir -p -f "$DIR"
+          cd "$DIR"
+          mirror --reverse --verbose --parallel=4 --exclude-glob index.html --exclude-glob sw.js dist/taller-pdf .
+          put dist/taller-pdf/sw.js -o sw.js
+          put dist/taller-pdf/index.html -o index.html
+          bye
+          EOF
+
+      - name: Resumen
+        env:
+          DIR: ${{ vars.IONOS_SFTP_DIR || '/' }}
+        run: |
+          {
+            echo "### Taller PDF publicado"
+            echo "Carpeta en IONOS: \`$DIR\` · versión del service worker: \`$(grep -o "VERSION = '[^']*'" dist/taller-pdf/sw.js | head -1 | cut -d"'" -f2)\`"
+            echo "Comprueba https://pdf.colegiosanjuandeavila.com/ y recarga la app instalada."
+          } >> "$GITHUB_STEP_SUMMARY"

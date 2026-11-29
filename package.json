@@ -1,0 +1,29 @@
+{
+  "name": "taller-pdf",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Taller PDF: editor de PDF en el navegador (Fundación San Juan de Ávila). Los documentos no salen del dispositivo.",
+  "scripts": {
+    "build": "python3 build/build_ionos.py",
+    "serve": "python3 build/serve.py dist/taller-pdf",
+    "icons": "node build/mkicons.js && node build/scicons.js && node build/fileicons.js",
+    "test:imagenes": "node tests/imagenes-ipad-android.js",
+    "test:pwa": "node tests/pwa-sin-conexion.js",
+    "test:accesos": "node tests/accesos-directos.js",
+    "test:compartir": "node tests/hoja-compartir.js && node tests/compartir-escritorio.js",
+    "test:visor": "node tests/visor.js"
+  },
+  "dependencies": {
+    "@cantoo/pdf-lib": "2.11.1",
+    "pdfjs-dist": "3.11.174",
+    "sortablejs": "1.15.2",
+    "@fontsource/allura": "5.3.0",
+    "@fontsource/caveat": "5.3.0",
+    "@fontsource/dancing-script": "5.3.0",
+    "@fontsource/ibm-plex-mono": "5.3.0",
+    "@fontsource/plus-jakarta-sans": "5.3.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.50.0"
+  }
+}

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+tests/out/*
+!tests/out/.gitkeep
+*.bak
+.DS_Store
+# capturas que algunas pruebas guardan en la raiz
+/v[0-9]*-*.png
