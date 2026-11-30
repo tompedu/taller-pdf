@@ -1,150 +1,110 @@
 # Taller PDF
 
-Editor de PDF en el navegador para la Fundación San Juan de Ávila: firmar, editar, unir, separar,
-escanear, proteger, comprimir y compartir. **Los documentos se procesan en el dispositivo y nunca se suben
-a ningún servidor.**
+**Abre, edita y firma PDF desde el navegador. Gratis, sin cuenta y sin subir tus documentos a un servidor.**
 
-- **Aplicación en funcionamiento:** https://pdf.colegiosanjuandeavila.com/
-- **Código:** https://github.com/tompedu/taller-pdf
-- **Presentación (slides):** _PENDIENTE: enlace o `docs/presentacion.pptx`_
-- **Vídeo explicativo:** _PENDIENTE: enlace público al vídeo_
-- **Autor:** Tomás Periago
-- Trabajo Final de Máster · Máster en Desarrollo con IA (BIG school)
+[**Abrir Taller PDF**](https://pdf.colegiosanjuandeavila.com/)
 
-> **Usuario de prueba:** no hace falta. La aplicación no tiene registro ni inicio de sesión.
+## Por qué lo creé
 
-## Descripción general
+En el colegio hay días en los que, antes de la primera clase, tengo un acta que firmar, un justificante que escanear y dos PDF que deberían ser uno. A veces estoy en el despacho. Otras, tengo a mano el móvil o el iPad. Quería resolver esas tareas en el momento, sin pagar una suscripción ni tener que ir a buscar el ordenador donde estaba instalado el programa.
 
-El profesorado y el personal de un colegio trabajan a diario con PDF que contienen datos de alumnado y
-familias: actas, informes, matrículas, justificantes. Los editores de PDF en línea más conocidos funcionan
-subiendo esos documentos a sus servidores.
+También me preocupaba dónde acababan los archivos. En un colegio, un PDF puede contener datos de alumnado, de familias o de compañeros. Para juntar dos páginas o corregir un documento, subirlo a una web de terceros me parecía un paso que podíamos evitar.
 
-Taller PDF hace todo el trabajo **en el navegador de quien lo usa**:
+De ahí salió Taller PDF. Lo empecé para el profesorado y el personal de la Fundación San Juan de Ávila. Quería abrir un enlace, hacer el trabajo y guardar el resultado. Y que al día siguiente pudiera hacer lo mismo desde otro dispositivo.
 
-- El servidor solo entrega la página; nunca recibe los documentos.
-- Sin backend, sin base de datos, sin cookies, sin analítica y sin recursos de otras empresas: librerías y
-  tipografías se sirven desde el propio dominio, y una política CSP estricta lo garantiza.
-- Se instala como aplicación (PWA) en Windows, Mac, Android, iPhone y iPad, funciona sin conexión y puede
-  ser el visor de PDF predeterminado del ordenador.
-- Firma con certificado digital (certificados instalados, DNIe o tarjeta) mediante AutoFirma, la aplicación
-  gratuita del Gobierno de España. El resultado es una firma PAdES como la de las sedes electrónicas.
+## Cómo se usa
 
-## Funcionalidades principales
+1. Abre [Taller PDF](https://pdf.colegiosanjuandeavila.com/) en el ordenador, el móvil o la tableta.
+2. Elige una herramienta y abre el archivo. En el ordenador también puedes arrastrar un PDF a la portada para entrar directamente en el visor.
+3. Haz los cambios y descarga una copia. También puedes compartirla con las opciones disponibles en tu dispositivo.
 
-| Grupo | Qué permite |
-|---|---|
-| Ver | Visor con zoom, doble página, miniaturas, índice, búsqueda de texto e impresión. Se abre al hacer doble clic en un PDF si la app es la predeterminada, y su botonera da acceso directo a la firma digital |
-| Firmar | Firma a mano (dibujada, escrita o desde una foto) y firma con certificado digital mediante AutoFirma, con un sello que se puede colocar en cualquier página |
-| Editar | Cambiar el texto del documento, escribir encima, rellenar formularios, resaltar, dibujar, añadir formas, marcas, fecha e imágenes |
-| Privacidad | Censurar datos (tapar en negro y eliminar la información), proteger con contraseña (AES-256) y quitar la contraseña de un PDF si se conoce |
-| Páginas | Unir varios PDF, separar, organizar, duplicar, girar, numerar páginas y añadir marca de agua |
-| Tamaño y reparación | Comprimir y reparar PDF dañados |
-| Entrada y salida | Escanear con la cámara del móvil (recorta y endereza solo), convertir fotos a PDF y exportar páginas a JPG |
-| Compartir | Hoja de compartir del sistema en el móvil y hoja propia en el ordenador; en Android, recibir PDF compartidos desde otras apps |
+Puedes usarlo directamente desde el navegador o instalarlo como aplicación web (PWA) si tu navegador ofrece esa opción. Tras la primera carga con conexión, el navegador guarda los archivos de la aplicación para que puedas volver a abrirla y trabajar sin internet.
 
-## Stack tecnológico
+En Windows, si la instalas con un navegador compatible, puedes elegir Taller PDF en **Abrir con** y establecerlo como visor predeterminado. En Android, con la aplicación instalada y un navegador compatible, puedes enviarle un archivo desde el menú **Compartir** de otra app.
 
-- **HTML, CSS y JavaScript** sin framework. El código fuente está en `src/taller-pdf.html`; el build lo separa
-  en `assets/app.css` y `assets/app.js` y copia librerías y fuentes.
-- **[@cantoo/pdf-lib](https://github.com/cantoo-scribe/pdf-lib) 2.11.1**: creación y modificación de PDF, con cifrado AES-256 (MIT).
-- **[pdf.js](https://mozilla.github.io/pdf.js/) 3.11.174**: dibujo de páginas y extracción de texto (Apache 2.0).
-- **[SortableJS](https://sortablejs.github.io/Sortable/) 1.15.2**: reordenar páginas arrastrando (MIT).
-- **Cliente @firma / autoscript.js 1.10.1**: comunicación con AutoFirma (GPL 2+ / EUPL 1.1).
-- **Fuentes de [Fontsource](https://fontsource.org/)** (SIL OFL), alojadas en el propio servidor.
-- **PWA**: Web App Manifest (accesos directos, `share_target`, `file_handlers`) y service worker.
-- **Python 3** para el build y el servidor local; **Node.js** y **[Playwright](https://playwright.dev/) 1.65** para las pruebas.
-- **GitHub Actions** para compilar, probar y publicar en IONOS por SFTP.
-- **Apache** (`.htaccess`): HTTPS, caché y cabeceras de seguridad (CSP, entre otras).
+## Qué puedes hacer
 
-## Instalación y ejecución
+| Tarea | Qué permite Taller PDF |
+| --- | --- |
+| **Leer un PDF** | Ampliar, ajustar al ancho, ver dos páginas a la vez, navegar por miniaturas o por el índice, buscar texto e imprimir. Desde **Ver** puedes pasar a **Editar** en la misma página. |
+| **Firmar** | Dibujar la firma, escribirla o colocarla desde una foto. En el ordenador también puedes firmar con certificado digital mediante AutoFirma. |
+| **Editar y rellenar** | Corregir texto cuando el documento lo permite, escribir encima, rellenar formularios, resaltar, dibujar y añadir fechas, formas e imágenes. |
+| **Censurar datos** | Cubrir las zonas elegidas y exportar esas páginas como imágenes. Así, el contenido cubierto desaparece de la copia y el texto restante de esas páginas deja de ser seleccionable. |
+| **Organizar páginas** | Unir varios PDF, dividirlos, extraer páginas, reordenarlas, duplicarlas, eliminarlas, insertarlas o girarlas. También puedes numerarlas y añadir una marca de agua. |
+| **Proteger o quitar una contraseña** | Guardar una copia cifrada con AES-256 o quitar la protección de un PDF cuya contraseña conoces. |
+| **Comprimir o intentar reparar** | Reducir el peso de PDF con muchas fotos o escaneos e intentar recuperar documentos dañados cuando el archivo se puede leer. |
+| **Escanear y convertir** | Escanear con la cámara del móvil, recortar y enderezar la imagen, convertir fotos a PDF o exportar páginas a JPG. |
+| **Compartir** | Enviar la copia desde el menú de compartir del móvil o desde el panel de Taller PDF en el ordenador. |
 
-Requisitos: Node.js 20 o superior y Python 3.
+### Firmar con certificado digital
+
+Abre el PDF desde un ordenador con AutoFirma instalada y elige **Firma digital**. Puedes colocar un sello visible en la página que necesites o firmar sin sello. AutoFirma te pedirá que selecciones el certificado y devolverá el PDF firmado en formato PAdES.
+
+Desde el móvil y la tableta puedes añadir una firma manuscrita. Para usar el certificado, abre la versión publicada por HTTPS en un ordenador con AutoFirma. Taller PDF pide desactivar la protección por contraseña antes de firmar con certificado.
+
+## Dónde están tus archivos
+
+IONOS aloja la web y entrega su código, sus librerías y sus fuentes. **El navegador de tu dispositivo abre el PDF, aplica los cambios y genera la copia que descargas.** La aplicación carece de backend, base de datos, cuentas, cookies y analítica. Las contraseñas que introduces para abrir o proteger un PDF se usan durante la operación.
+
+La versión publicada sirve sus recursos desde el mismo dominio. La conexión con AutoFirma se realiza en el propio ordenador. En Android, cuando recibes un archivo con **Compartir**, el navegador lo guarda temporalmente en el dispositivo y lo retira de esa caché después de entregarlo al editor.
+
+El alojamiento puede conservar registros técnicos de acceso a la web, como la IP o la fecha. Si decides compartir una copia con una aplicación externa, esa aplicación gestiona el archivo desde ese momento.
+
+## Cómo lo desarrollé
+
+Empecé con un solo archivo HTML. Usé Claude para convertir cada tarea que necesitaba en una primera versión que pudiera probar en la vista previa. Cuando subí el proyecto a GitHub, seguí con Claude Code para trabajar sobre el repositorio. En esa etapa añadí el modo **Ver**, las pruebas con Playwright y la publicación automática.
+
+Yo decidí qué problemas quería resolver, qué condiciones debía cumplir la aplicación y qué cambios valía la pena incorporar después de probarlos. Desde el principio quise que los documentos se procesaran en el dispositivo, que en producción las dependencias salieran del mismo dominio y que la interfaz se entendiera sin necesidad de un manual. También dejé la gestión de certificados en manos de AutoFirma, así que la web prescinde de la importación de archivos `.pfx` y `.p12`.
+
+Hubo detalles que solo vi al usarla. En el iPad, varias fotos seguidas podían agotar la memoria de Safari. Ajusté la forma de leer las imágenes y de liberar los lienzos después de usarlos. En Android, el PDF compartido tenía que llegar incluso con la aplicación cerrada. En Windows, quería que al hacer doble clic en un PDF apareciera el documento directamente, así que el visor abre el archivo sin pasar por la portada.
+
+La IA me ayudó a avanzar rápido con las primeras versiones. Probarlas en ordenador, iPad y Android me permitió decidir qué funcionaba de verdad en el día a día. Dejé por escrito las [decisiones técnicas](docs/DESARROLLO.md) y añadí pruebas de los recorridos que más costó ajustar.
+
+## Ejecutarlo en local
+
+Necesitas Git, Node.js 20 o superior y Python 3.
 
 ```bash
 git clone https://github.com/tompedu/taller-pdf.git
 cd taller-pdf
-npm install
-npx playwright install chromium     # solo la primera vez, para las pruebas
-npm run build                       # genera dist/taller-pdf
-npm run serve                       # http://127.0.0.1:8765, con la misma CSP que producción
+npm ci
+npm run build
+npm run serve
 ```
 
-En Windows, si no existe `python3`: `python build/build_ionos.py` y `python build/serve.py dist/taller-pdf`.
+Abre  [http://127.0.0.1:8765/](http://127.0.0.1:8765/). La compilación genera la web estática en `dist/taller-pdf`. Si en Windows el comando disponible es `python`, puedes ejecutar `python build/build_ionos.py` y luego `python build/serve.py dist/taller-pdf`.
 
-`src/taller-pdf.html` también se puede abrir directamente en el navegador para una prueba rápida: en ese caso
-carga las librerías desde CDN.
+También puedes abrir `src/taller-pdf.html` directamente para una prueba rápida. Ese archivo fuente carga dependencias desde CDN. Para reproducir cómo se sirven en producción, usa la versión compilada.
 
-La firma con certificado solo funciona con la web servida por HTTPS y con AutoFirma instalada en el ordenador.
+### Código, pruebas y publicación
 
-### Pruebas
+| Ruta | Contenido |
+| --- | --- |
+| [`src/taller-pdf.html`](src/taller-pdf.html) | Código fuente en HTML, CSS y JavaScript, sin framework. Usa PDF.js para mostrar páginas y extraer texto, @cantoo/pdf-lib para generar y modificar PDF, y SortableJS para ordenar páginas. |
+| [`build/`](build/) | Compilación con Python, servidor local, configuración de Apache y archivos para instalar la web como PWA y usarla sin conexión. |
+| [`afirma/autoscript.js`](afirma/autoscript.js) | Cliente de comunicación con AutoFirma. |
+| [`tests/`](tests/) | Pruebas con Playwright del visor, los accesos directos, el trabajo sin conexión, las imágenes y la opción de compartir. |
+| [`docs/DESARROLLO.md`](docs/DESARROLLO.md) y [`docs/visor/`](docs/visor/) | Arquitectura, guía de publicación y diseño del visor. |
+
+Detén el servidor local si está abierto. Las pruebas necesitan el puerto 8765 libre.
 
 ```bash
+npx playwright install chromium
 npm test
 ```
 
-Compila la aplicación, arranca el servidor local, pasa las seis baterías de pruebas y termina con error si
-alguna comprobación falla (el puerto 8765 tiene que estar libre). Las pruebas usan Playwright y simulan
-iPad (Safari), iPhone, Android y ordenador:
+El comando compila la aplicación, arranca el servidor y ejecuta seis suites de pruebas. Las capturas se guardan en `tests/out/`.
 
-| Prueba | Qué comprueba |
-|---|---|
-| `tests/visor.js` | Modo Ver: abrir desde el sistema, navegar, zoom, índice, búsqueda, firma digital, imprimir y pasar a Editar |
-| `tests/accesos-directos.js` | Accesos directos del icono: escanear, firmar, unir y editar |
-| `tests/pwa-sin-conexion.js` | App instalable, uso sin conexión y recibir archivos compartidos en Android |
-| `tests/imagenes-ipad-android.js` | Escáner, fotos a PDF, insertar imagen y firma desde una foto |
-| `tests/hoja-compartir.js` | Hoja de compartir propia en claro y oscuro |
-| `tests/compartir-escritorio.js` | Compartir en el ordenador y en Android |
+[GitHub Actions](.github/workflows/publicar-ionos.yml) comprueba la compilación y las pruebas en las solicitudes de cambio a `main`. Cuando llegan a `main` cambios en los archivos que vigila el flujo, la acción publica la web estática en IONOS por SFTP si todas las pruebas pasan. Las credenciales se configuran en los secretos del repositorio.
 
-Con el servidor en marcha (`npm run serve`) también se puede lanzar una sola: `npm run test:visor`,
-`test:accesos`, `test:pwa`, `test:imagenes` o `test:compartir`. Las capturas quedan en `tests/out/`.
+## Qué me queda por hacer
 
-### Publicación
+Quiero añadir una plantilla con el membrete de la Fundación, comprobar en VALIDe los PDF firmados con AutoFirma y dividir el código en módulos para que resulte más fácil de mantener.
 
-Al fusionar en `main`, la Action `.github/workflows/publicar-ionos.yml` compila, pasa todas las pruebas y
-sube `dist/taller-pdf` a IONOS por SFTP; si alguna prueba falla, no se publica. En cada pull request solo
-compila y pasa las pruebas. Los datos de acceso van en los *secrets* del repositorio. Detalles en
-[docs/DESARROLLO.md](docs/DESARROLLO.md).
+Si encuentras un fallo, puedes contármelo en [Issues](https://github.com/tompedu/taller-pdf/issues). Me ayuda saber qué estabas intentando hacer, en qué navegador y desde qué dispositivo. Si hace falta adjuntar un archivo de ejemplo, usa uno que no contenga datos personales.
 
-## Estructura del proyecto
+## Autoría y licencia
 
-```
-taller-pdf/
-├── src/taller-pdf.html       Código fuente: HTML, estilos y JavaScript
-├── build/
-│   ├── build_ionos.py        Genera dist/taller-pdf (separa CSS/JS, copia librerías y fuentes, versiona)
-│   ├── serve.py              Servidor local con la misma CSP que producción
-│   ├── sw.template.js        Service worker (caché y ruta /compartir de Android)
-│   ├── htaccess.txt          .htaccess de producción
-│   ├── LEEME.txt             Instrucciones de instalación en IONOS (se copia a dist)
-│   ├── icons/                Iconos de la app, accesos directos y archivos PDF
-│   └── *.js                  Generadores de iconos
-├── afirma/autoscript.js      Cliente @firma oficial (AutoFirma)
-├── tests/
-│   ├── ejecutar.js           npm test: compila, arranca el servidor y pasa todas las pruebas
-│   ├── comprobar.js          Utilidad común de las pruebas («ok» / «FALLO»)
-│   ├── *.js                  Pruebas con Playwright
-│   └── fixtures/             PDF y fotos de ejemplo
-├── docs/
-│   ├── DESARROLLO.md         Arquitectura, principios y publicación
-│   └── visor/                Diseño del modo Ver y capturas
-└── .github/workflows/        Pruebas y publicación automática en IONOS
-```
+Soy **Tomás Periago**, maestro y director del Colegio San Juan de Ávila de La Caleta (Salobreña). Taller PDF nació de mi trabajo en el colegio y también es mi Trabajo Final del Máster en Desarrollo con IA de BIG school.
 
-## Proceso de desarrollo
-
-_PENDIENTE: explicar con tus palabras cómo surgió la idea, qué herramientas de IA has usado y para qué, qué
-decisiones técnicas tomaste y qué problemas tuviste que resolver (por ejemplo, las imágenes en iPhone y iPad,
-la firma con AutoFirma o el visor como app predeterminada)._
-
-## Privacidad
-
-- Los PDF se procesan en el dispositivo; el servidor nunca los recibe.
-- Sin cookies ni analítica. Las contraseñas que se ponen a los PDF no se guardan en ningún sitio.
-- El proveedor de alojamiento guarda, como en cualquier web, registros técnicos de acceso (IP, fecha, página).
-
-## Licencia
-
-Taller PDF se distribuye bajo la licencia [GPL-3.0](LICENSE).
-
-Licencias de terceros: @cantoo/pdf-lib (MIT), pdf.js (Apache 2.0), SortableJS (MIT), Cliente @firma /
-autoscript.js (GPL 2+ / EUPL 1.1) y fuentes de Fontsource (SIL OFL). Se copian en `vendor/LICENCIAS` al construir.
+El código se distribuye bajo la [licencia GNU GPL v3 o posterior](LICENSE). Las licencias de las librerías y tipografías incluidas se copian en `vendor/LICENCIAS` al compilar.
