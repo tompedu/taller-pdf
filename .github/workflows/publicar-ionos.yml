@@ -1,6 +1,7 @@
 # Publica Taller PDF en IONOS (https://pdf.colegiosanjuandeavila.com/) al fusionar en main.
-# Compila dist/taller-pdf, pasa las pruebas del visor y sube los archivos por SFTP.
+# Compila dist/taller-pdf, pasa todas las pruebas (npm test) y sube los archivos por SFTP.
 # Solo se suben los archivos de la app (código, librerías, fuentes, iconos): ningún documento de nadie.
+# En cada pull request hacia main solo se compila y se pasan las pruebas; no se publica nada.
 #
 # Configuración (GitHub › Settings › Secrets and variables › Actions):
 #   Secrets (obligatorios):  IONOS_SFTP_HOST, IONOS_SFTP_USER, IONOS_SFTP_PASSWORD
@@ -18,13 +19,15 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/publicar-ionos.yml'
+  pull_request:
+    branches: [main]
   workflow_dispatch: {}
 
 permissions:
   contents: read
 
 concurrency:
-  group: publicar-ionos
+  group: ${{ github.event_name == 'pull_request' && format('pruebas-{0}', github.ref) || 'publicar-ionos' }}
   cancel-in-progress: false
 
 jobs:
@@ -45,18 +48,14 @@ jobs:
       - name: Compilar dist/taller-pdf
         run: npm run build
 
-      - name: Pruebas del visor
+      - name: Pruebas
+        # npm test compila, arranca el servidor local y pasa todas las pruebas; si alguna falla, no se publica
         run: |
-          if ! node -e "process.exit(require('./package.json').scripts['test:visor'] ? 0 : 1)"; then
-            echo "No hay prueba del visor en esta versión; se omite."; exit 0
-          fi
           npx playwright install --with-deps chromium
-          python3 build/serve.py dist/taller-pdf &
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
-          mkdir -p tests/out
-          npm run test:visor
+          npm test
 
       - name: Comprobar datos de acceso
+        if: github.event_name != 'pull_request'
         env:
           HOST: ${{ secrets.IONOS_SFTP_HOST }}
           USER_: ${{ secrets.IONOS_SFTP_USER }}
@@ -68,6 +67,7 @@ jobs:
           fi
 
       - name: Huella del servidor SFTP
+        if: github.event_name != 'pull_request'
         env:
           HOST: ${{ secrets.IONOS_SFTP_HOST }}
           PORT: ${{ vars.IONOS_SFTP_PORT || '22' }}
@@ -84,6 +84,7 @@ jobs:
           test -s ~/.ssh/known_hosts || { echo "::error::No se ha podido obtener la huella de $HOST"; exit 1; }
 
       - name: Subir a IONOS por SFTP
+        if: github.event_name != 'pull_request'
         env:
           HOST: ${{ secrets.IONOS_SFTP_HOST }}
           USER_: ${{ secrets.IONOS_SFTP_USER }}
@@ -108,6 +109,7 @@ jobs:
           EOF
 
       - name: Resumen
+        if: github.event_name != 'pull_request'
         env:
           DIR: ${{ vars.IONOS_SFTP_DIR || '/' }}
         run: |
