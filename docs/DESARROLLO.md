@@ -58,7 +58,8 @@ Las pruebas simulan iPad (Safari), Android y escritorio; la hoja de compartir de
   conserva la página actual (`state.current`).
 - Modo Ver (`renderView`): lector con zoom propio (`state.vzoom`/`vfit`), giro solo de pantalla (`vrot`), doble
   página, panel lateral (miniaturas, índice con `getOutline`, buscar con `getTextContent`) y botonera que entra
-  en Editar con una herramienta. Reutiliza `wantPage`/`pumpPages`/`renderPage` (las páginas de Ver llevan
+  en Editar con una herramienta. En la botonera, el ordenador lleva «Firma digital» (`openCert`, AutoFirma) y la
+  firma a mano pasa al menú «…»; en móvil y tableta (`IS_MOBILE_OS`) va la firma a mano. Reutiliza `wantPage`/`pumpPages`/`renderPage` (las páginas de Ver llevan
   `el._view`). Se abre en Ver cuando el PDF llega del sistema: `handleFiles(files, at, { view: true })` desde
   `launchQueue`, `?compartido` y al soltarlo en la portada. Imprimir (`printDoc`) pinta las páginas en `#printArea`.
 - PWA: `manifest.webmanifest` (accesos directos, share_target, file_handlers) + `sw.js`; `launchQueue`

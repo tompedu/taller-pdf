@@ -801,7 +801,8 @@ body[data-view="work"][data-mode="view"] .toasts{bottom:calc(84px + env(safe-are
   <div class="vmain"><div class="vpages" id="vPages"></div></div>
   <div class="vdock" id="vDock" role="toolbar" aria-label="Acciones rápidas">
     <button class="vmainbtn" data-vt="edit" title="Editar esta página (E)"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span class="lb">Editar</span></button>
-    <button data-vt="sign" title="Firmar" aria-label="Firmar"><svg class="i" viewBox="0 0 24 24"><path d="M3 19c2.5 0 4-6 6-6s0 6 2.5 6 3-4 4.5-4 1 2 2 2h3"/><path d="M15 3l4 4-7 7H8v-4z"/></svg><span class="lb">Firmar</span></button>
+    <button data-vt="cert" title="Firmar con certificado digital (AutoFirma)" aria-label="Firma digital"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span class="lb">Firma digital</span></button>
+    <button data-vt="sign" title="Firmar a mano" aria-label="Firmar"><svg class="i" viewBox="0 0 24 24"><path d="M3 19c2.5 0 4-6 6-6s0 6 2.5 6 3-4 4.5-4 1 2 2 2h3"/><path d="M15 3l4 4-7 7H8v-4z"/></svg><span class="lb">Firmar</span></button>
     <button data-vt="highlight" title="Resaltar" aria-label="Resaltar"><svg class="i" viewBox="0 0 24 24"><path d="m9 11-5 5v3h6l5-5"/><path d="m22 6-4-4-9 9 4 4z"/></svg><span class="lb">Resaltar</span></button>
     <button data-vt="text" title="Escribir texto" aria-label="Texto"><svg class="i" viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg><span class="lb">Texto</span></button>
     <button data-vt="more" id="vMoreBtn" title="Más herramientas" aria-label="Más herramientas" aria-haspopup="menu"><svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></svg></button>
@@ -2185,7 +2186,7 @@ function openCert() {
   if (!state.pages.length) { toast('Abre primero el PDF que quieres firmar.'); return; }
   const c = state.cert;
   $('#afReason').value = c ? c.reason : ''; $('#afLoc').value = c ? c.location : ''; $('#afVisible').checked = c ? c.visible : true;
-  if (IS_MOBILE_OS) $('#afirmaOff').textContent = 'La firma con certificado necesita AutoFirma, que solo existe para ordenadores (Windows, Mac o Linux). Abre Taller PDF en un ordenador para firmar con tu certificado. Desde aquí puedes usar «Firmar» con tu firma a mano.';
+  if (IS_MOBILE_OS) $('#afirmaOff').textContent = 'La firma con certificado necesita AutoFirma, que solo existe para ordenadores (Windows, Mac o Linux). Abre Taller PDF en un ordenador para firmar con tu certificado. Desde aquí puedes firmar a mano.';
   $('#afirmaOff').hidden = AFIRMA_OK; $('#certErr').textContent = ''; $('#certNext').disabled = !AFIRMA_OK; syncCertNext();
   certModal.hidden = false; document.body.classList.add('noscroll');
 }
@@ -3162,9 +3163,11 @@ $('#vRes').addEventListener('click', e => { const b = e.target.closest('button[d
 /* botonera flotante: cada botón pasa a Editar en la misma página con esa herramienta */
 function vEnterEdit(tool) { setMode('edit'); if (tool) setTool(tool); }
 const vMore = $('#vMore');
+$('#vDock [data-vt="cert"]').hidden = IS_MOBILE_OS; $('#vDock [data-vt="sign"]').hidden = !IS_MOBILE_OS;
 $$('#dock .tool').forEach(b => {
-  if (['sign', 'highlight', 'text'].includes(b.dataset.tool)) return;
-  const m = document.createElement('button'); m.setAttribute('role', 'menuitem'); m.dataset.vt = b.dataset.tool; m.innerHTML = b.innerHTML; vMore.append(m);
+  if (['highlight', 'text'].includes(b.dataset.tool) || (b.dataset.tool === 'sign' && IS_MOBILE_OS)) return;
+  const m = document.createElement('button'); m.setAttribute('role', 'menuitem'); m.dataset.vt = b.dataset.tool; m.innerHTML = b.innerHTML;
+  if (b.dataset.tool === 'sign') { m.lastChild.textContent = 'Firma a mano'; vMore.prepend(m); } else vMore.append(m);
 });
 vMore.insertAdjacentHTML('beforeend', '<button role="menuitem" data-vt="print" class="vprint"><svg class="i" viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>Imprimir</button><button role="menuitem" data-vt="org"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="9" rx="1.5"/><rect x="3" y="15" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/></svg>Organizar páginas</button>');
 function vOpenMore(anchor) {
@@ -3175,7 +3178,7 @@ function vOpenMore(anchor) {
 function vAction(t, btn) {
   if (t === 'more') { vMore.hidden ? vOpenMore(btn) : (vMore.hidden = true); return; }
   vMore.hidden = true;
-  if (t === 'org') setMode('org'); else if (t === 'print') printDoc(); else vEnterEdit(t === 'edit' ? null : t);
+  if (t === 'org') setMode('org'); else if (t === 'print') printDoc(); else if (t === 'cert') openCert(); else vEnterEdit(t === 'edit' ? null : t);
 }
 $('#vDock').addEventListener('click', e => { const b = e.target.closest('[data-vt]'); if (b) vAction(b.dataset.vt, b); });
 vMore.addEventListener('click', e => { const b = e.target.closest('[data-vt]'); if (b) vAction(b.dataset.vt, b); });
