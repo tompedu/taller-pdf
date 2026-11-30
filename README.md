@@ -132,9 +132,78 @@ taller-pdf/
 
 ## Proceso de desarrollo
 
-_PENDIENTE: explicar con tus palabras cómo surgió la idea, qué herramientas de IA has usado y para qué, qué
-decisiones técnicas tomaste y qué problemas tuviste que resolver (por ejemplo, las imágenes en iPhone y iPad,
-la firma con AutoFirma o el visor como app predeterminada)._
+### De dónde sale la idea
+
+En el colegio firmamos, unimos y corregimos PDF a diario: actas, informes, matrículas, justificantes. Lo
+habitual era usar editores en línea que suben esos documentos, con datos de alumnado y familias, a
+servidores de otras empresas. Quería una herramienta que hiciera lo mismo sin que el documento saliera
+nunca del ordenador, del móvil o del iPad de quien la usa, y que el profesorado pudiera usar sin
+instalar nada ni crear una cuenta.
+
+### Cómo lo he desarrollado
+
+He desarrollado Taller PDF con **Claude**, el asistente de IA de Anthropic, como herramienta principal de
+programación:
+
+- **Primera versión** [confirma: fechas aproximadas]: la construí con Claude en claude.ai, pidiendo cada
+  función, probándola en la vista previa y corrigiendo lo que no funcionaba. Por eso el código empezó como
+  un único archivo HTML.
+- **Segunda fase**, con el proyecto ya en GitHub: trabajé con **Claude Code** sobre el repositorio para
+  añadir el modo Ver, la publicación automática en IONOS, las pruebas con Playwright y la preparación de
+  esta entrega.
+
+Mi forma de trabajar ha sido la de quien dirige el proyecto: escribir qué quería y con qué reglas, revisar
+las capturas y los cambios propuestos, probar cada versión en dispositivos reales (ordenador, iPad,
+Android) y decidir qué se quedaba y qué no. Las reglas fijas del proyecto (que nada salga del
+dispositivo, sin dominios externos, textos en español cercano) las escribí al principio y se aplican a
+todo el código; están en [docs/DESARROLLO.md](docs/DESARROLLO.md).
+
+### Decisiones que he tomado y por qué
+
+- **Sin servidor ni base de datos.** Es la única forma de garantizar que los documentos no salen del
+  dispositivo, y además el alojamiento compartido del colegio (IONOS) basta para publicarla.
+- **Sin framework.** HTML, CSS y JavaScript con tres librerías conocidas: menos dependencias que mantener
+  y una web que carga rápido y funciona sin conexión.
+- **Firma con certificado solo con AutoFirma.** Hubo una versión que permitía subir el certificado
+  (.pfx/.p12) a la web y la quité a propósito [confirma el motivo: por ejemplo, que nadie escriba la contraseña de su
+  certificado en una página]. AutoFirma es la aplicación oficial y produce la misma firma que las sedes electrónicas.
+- **Sin logotipos de otras empresas** en la hoja de compartir: solo iconos genéricos.
+- **El modo Ver.** Para que sirva como visor predeterminado de PDF en Windows, comparé tres diseños
+  (`docs/visor/`) y elegí la opción C con la botonera de la B. Después ajusté el comportamiento usándola:
+  abrir un archivo va directo a Ver sin pasar por la portada, y la firma digital está en la botonera
+  porque en el colegio se usa más que la firma a mano.
+- **Publicación automática.** Al fusionar en `main`, GitHub Actions compila, pasa todas las pruebas y sube
+  la web a IONOS; si una prueba falla, no se publica.
+
+### Problemas que hubo que resolver
+
+- **Fotos en iPhone y iPad:** Safari fallaba con algunas funciones del navegador para tratar imágenes y
+  se quedaba sin memoria con lienzos grandes. Se resolvió con una forma propia de decodificar las fotos y
+  liberando cada lienzo al terminar.
+- **Compartir en Android:** que Taller PDF aparezca en el menú «Compartir» de otras apps y reciba el
+  archivo aunque la app esté cerrada (service worker con `share_target`).
+- **Visor predeterminado en Windows:** al abrir un PDF se veía un momento la portada antes del documento.
+  Ahora la app sabe desde el primer instante que llega un archivo y va directa a Ver.
+- **Publicación en IONOS:** la primera publicación automática subió los archivos a una carpeta
+  equivocada, porque el usuario SFTP ya entra dentro de la carpeta de la web. Se detectó comparando la
+  versión publicada con la del repositorio.
+- **El sello de la firma digital** no se podía arrastrar a otra página: lo encontré probando con
+  AutoFirma real y se corrigió para todos los elementos.
+- **Lo que no se pudo resolver:** el icono de los archivos PDF en el Explorador de Windows. Chrome
+  registra el tipo de archivo sin icono y no depende de la web.
+
+### Qué he aprendido
+
+[Escribe aquí con tus palabras: qué te ha aportado trabajar así, qué te ha costado, en qué ha acertado
+la IA y en qué has tenido que corregirla. Por ejemplo: que el código generado hay que probarlo en
+dispositivos reales, y que por eso las pruebas comprueban resultados y bloquean la publicación si algo
+falla.]
+
+### Qué haría a continuación
+
+- Dividir el código fuente en archivos por función (estilos y JavaScript por módulos).
+- Añadir la hoja tipo con el membrete de la fundación.
+- Validar en VALIDe las firmas hechas con AutoFirma.
 
 ## Privacidad
 
