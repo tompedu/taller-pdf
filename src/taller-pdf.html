@@ -738,6 +738,8 @@ body[data-view="work"][data-mode="view"] .toasts{bottom:calc(84px + env(safe-are
       <div class="dock" id="dock" role="toolbar" aria-label="Herramientas">
         <button class="tool" data-tool="select" title="Seleccionar y mover (V)"><svg class="i" viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 19z"/></svg>Mover</button>
         <span class="dv"></span>
+        <button class="tool" data-tool="cert" title="Firmar con certificado digital (AutoFirma)"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>Firma digital</button>
+        <span class="dv"></span>
         <button class="tool" data-tool="text" title="Escribir texto (T)"><svg class="i" viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Texto</button>
         <button class="tool" data-tool="edittext" title="Editar el texto del PDF (E)"><svg class="i" viewBox="0 0 24 24"><path d="M4 7V5h10v2M9 5v12M7 17h4"/><path d="M14 19h2.5L21 14.5 18.5 12 14 16.5z"/></svg>Editar texto</button>
         <span class="dv"></span>
@@ -1691,6 +1693,7 @@ $('#hint').addEventListener('click', e => { const b = e.target.closest('[data-su
 function renderHint() { $('#hint').innerHTML = '<span>' + (HINTS[state.tool] || HINTS.select)() + '</span>'; }
 function setTool(t) {
   if (t === 'sign') { openSig(); return; }
+  if (t === 'cert') { openCert(); return; }
   if (t === 'image') { $('#imgPick').click(); return; }
   finishEdit(); state.tool = t;
   $$('#dock .tool').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t));
@@ -1845,7 +1848,10 @@ pagesEl.addEventListener('pointermove', e => {
   if (!drag) return; const [px, py] = toPt(e, drag.el); const pg = pageByKey(drag.key);
   const [Dw, Dh] = dispDims(pg); const cx = clamp(px, 0, Dw), cy = clamp(py, 0, Dh);
   if (Math.abs(px - drag.sx) + Math.abs(py - drag.sy) > 1.5) drag.moved = true;
-  if (drag.kind === 'move') { const it = itemById(pg, state.item.id); moveItem(it, px - drag.lx, py - drag.ly); drag.lx = px; drag.ly = py; }
+  if (drag.kind === 'move') {
+    const it = itemById(pg, state.item.id); moveItem(it, px - drag.lx, py - drag.ly); drag.lx = px; drag.ly = py;
+    if (!it.cover) { const to = document.elementsFromPoint(e.clientX, e.clientY).find(n => n.classList && n.classList.contains('epage')); if (to && to !== drag.el && to.dataset.key) movePage(it, to); }
+  }
   else if (drag.kind === 'resize') {
     const it = itemById(pg, state.item.id), o = drag.orig, dx = px - drag.sx, dy = py - drag.sy;
     if (drag.handle === 'p1') { it.x1 = o.x1 + dx; it.y1 = o.y1 + dy; }
@@ -1862,6 +1868,15 @@ pagesEl.addEventListener('pointermove', e => {
   }
   if (!rafId) rafId = requestAnimationFrame(() => { rafId = 0; if (drag) renderLayers(drag.key, null, drag.kind === 'draw' ? [drag.draft] : null); });
 });
+// el elemento que se arrastra pasa a la página que está debajo del puntero, en el mismo sitio de la pantalla
+function movePage(it, to) {
+  const from = drag.key, nk = to.dataset.key, a = drag.el.getBoundingClientRect(), b = to.getBoundingClientRect();
+  const dx = (a.left - b.left) / state.zoom, dy = (a.top - b.top) / state.zoom;
+  const src = pageByKey(from).items; src.splice(src.indexOf(it), 1); moveItem(it, dx, dy); pageByKey(nk).items.push(it);
+  state.item = { key: nk, id: it.id }; drag.el = to; drag.key = nk; drag.lx += dx; drag.ly += dy; drag.sx += dx; drag.sy += dy;
+  (drag.pages || (drag.pages = new Set())).add(from);
+  refreshPage(from); refreshPage(nk);
+}
 function endDrag() {
   if (!drag) return; const d = drag; drag = null; const pg = pageByKey(d.key);
   if (d.kind === 'draw') {
@@ -1872,6 +1887,7 @@ function endDrag() {
     if (ok) { state.hist.push(d.snap); state.redo = []; syncUndo(); pg.items.push(it); state.item = it.type === 'ink' ? null : { key: d.key, id: it.id }; }
     else if (it.type !== 'ink') toast('Arrastra para dibujar: mantén pulsado y mueve.');
   } else if (d.moved) { state.hist.push(d.snap); state.redo = []; syncUndo(); }
+  if (d.pages) d.pages.forEach(k => k !== d.key && refreshPage(k));
   refreshPage(d.key);
 }
 pagesEl.addEventListener('pointerup', endDrag); pagesEl.addEventListener('pointercancel', endDrag);
@@ -3163,9 +3179,9 @@ $('#vRes').addEventListener('click', e => { const b = e.target.closest('button[d
 /* botonera flotante: cada botón pasa a Editar en la misma página con esa herramienta */
 function vEnterEdit(tool) { setMode('edit'); if (tool) setTool(tool); }
 const vMore = $('#vMore');
-$('#vDock [data-vt="cert"]').hidden = IS_MOBILE_OS; $('#vDock [data-vt="sign"]').hidden = !IS_MOBILE_OS;
+$('#vDock [data-vt="cert"]').hidden = IS_MOBILE_OS; $('#dock .tool[data-tool="cert"]').hidden = IS_MOBILE_OS; $('#vDock [data-vt="sign"]').hidden = !IS_MOBILE_OS;
 $$('#dock .tool').forEach(b => {
-  if (['highlight', 'text'].includes(b.dataset.tool) || (b.dataset.tool === 'sign' && IS_MOBILE_OS)) return;
+  if (['highlight', 'text', 'cert'].includes(b.dataset.tool) || (b.dataset.tool === 'sign' && IS_MOBILE_OS)) return;
   const m = document.createElement('button'); m.setAttribute('role', 'menuitem'); m.dataset.vt = b.dataset.tool; m.innerHTML = b.innerHTML;
   if (b.dataset.tool === 'sign') { m.lastChild.textContent = 'Firma a mano'; vMore.prepend(m); } else vMore.append(m);
 });

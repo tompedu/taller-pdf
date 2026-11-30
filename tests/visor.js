@@ -133,6 +133,25 @@ const editPage = page => page.evaluate(() => { const s = document.querySelector(
     await page.click('#certNext'); await page.waitForTimeout(600); s = await st(page);
     const sello = await page.evaluate(() => { const el = document.querySelector('.epage .cst[data-id]'); const pg = el && el.closest('.epage'); return pg ? [...document.querySelectorAll('.epage')].indexOf(pg) + 1 : 0; });
     check('«Colocar el sello» → Editar con el sello en la página 4', s.mode === 'mEdit' && sello === 4, { mode: s.mode, sello });
+    // arrastrar el sello de la página 4 a la 5
+    const selloEn = () => page.evaluate(() => { const el = document.querySelector('.epage .cst[data-id]'); const pg = el && el.closest('.epage'); return { n: pg ? [...document.querySelectorAll('.epage')].indexOf(pg) + 1 : 0, total: document.querySelectorAll('.epage .cst[data-id]').length }; });
+    await page.evaluate(() => document.querySelector('.epage .cst[data-id]').scrollIntoView({ block: 'center' })); await page.waitForTimeout(500);
+    const from = await page.evaluate(() => { const r = document.querySelector('.epage .cst[data-id]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    const toY = await page.evaluate(() => document.querySelectorAll('.epage')[4].getBoundingClientRect().top + 90);
+    await page.mouse.move(from.x, from.y); await page.mouse.down();
+    for (let i = 1; i <= 12; i++) await page.mouse.move(from.x - i * 10, from.y + (toY - from.y) * i / 12);
+    await page.mouse.up(); await page.waitForTimeout(300);
+    let en = await selloEn(); check('el sello se puede arrastrar a la página 5', en.n === 5 && en.total === 1, en);
+    await page.screenshot({ path: path.join(OUT, 'editar-sello-otra-pagina.png') });
+    await page.keyboard.press('Control+z'); await page.waitForTimeout(300); en = await selloEn();
+    check('Deshacer lo devuelve a la página 4', en.n === 4 && en.total === 1, en);
+    // «Firma digital» en la barra de Editar, la segunda después de «Mover»
+    const tools = await page.evaluate(() => [...document.querySelectorAll('#dock .tool')].filter(b => !b.hidden).map(b => b.dataset.tool).slice(0, 3).join());
+    check('barra de Editar: Mover, Firma digital…', tools.startsWith('select,cert'), tools);
+    await page.click('#dock .tool[data-tool="cert"]'); await page.waitForTimeout(300);
+    check('«Firma digital» en Editar abre la firma con certificado', await page.isVisible('#certModal'));
+    await page.screenshot({ path: path.join(OUT, 'editar-barra-firma-digital.png') });
+    await page.click('#certCancel');
     await page.click('#certRemove').catch(() => { }); await page.waitForTimeout(200);
     await page.click('#mView'); await page.waitForTimeout(300);
     await page.click('[data-vt="more"]'); await page.waitForTimeout(100);
@@ -212,6 +231,7 @@ const editPage = page => page.evaluate(() => { const s = document.querySelector(
     if (dev === 'Pixel 7') check('botonera compacta: solo «Editar» con texto', dockLbl.join() === 'Editar', dockLbl);
     const dockVis = await page.evaluate(() => [...document.querySelectorAll('#vDock [data-vt]')].filter(b => !b.hidden).map(b => b.dataset.vt).join());
     check('sin AutoFirma en móvil: la botonera lleva la firma a mano', dockVis === 'edit,sign,highlight,text,more', dockVis);
+    check('sin AutoFirma en móvil: la barra de Editar no enseña «Firma digital»', await page.evaluate(() => document.querySelector('#dock .tool[data-tool="cert"]').hidden));
     await page.screenshot({ path: path.join(OUT, 'visor-' + tag + '.png') });
     await page.click('#vbar [data-panel="thumbs"]'); await page.waitForTimeout(400);
     check('miniaturas como cajón deslizante', await page.evaluate(() => document.getElementById('viewView').classList.contains('drawer')) && await page.isVisible('#vBack'));
