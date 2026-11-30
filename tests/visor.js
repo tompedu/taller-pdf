@@ -124,8 +124,22 @@ const editPage = page => page.evaluate(() => { const s = document.querySelector(
     check('tecla E → Editar en la página 4', s.mode === 'mEdit' && await editPage(page) === '4', { mode: s.mode, p: await editPage(page) });
     await page.click('#mOrg'); await page.waitForTimeout(300); await page.click('#mView'); await page.waitForTimeout(300); s = await st(page);
     check('Organizar → Ver mantiene la página', s.page === '4', s.page);
-    await page.click('[data-vt="sign"]'); await page.waitForTimeout(300);
-    check('«Firmar» abre la firma en Editar', await page.isVisible('#sigModal') && (await st(page)).mode === 'mEdit');
+    // firma: en el ordenador la botonera lleva la firma con certificado; la firma a mano pasa al menú «…»
+    const dockVis = await page.evaluate(() => [...document.querySelectorAll('#vDock [data-vt]')].filter(b => !b.hidden).map(b => b.dataset.vt).join());
+    check('botonera: Editar, Firma digital, Resaltar, Texto, …', dockVis === 'edit,cert,highlight,text,more', dockVis);
+    await page.click('#vDock [data-vt="cert"]'); await page.waitForTimeout(300); s = await st(page);
+    check('«Firma digital» abre la firma con certificado sin salir de Ver', await page.isVisible('#certModal') && s.mode === 'mView' && !(await page.isDisabled('#certNext')), s.mode);
+    await page.screenshot({ path: path.join(OUT, 'visor-firma-digital.png') });
+    await page.click('#certNext'); await page.waitForTimeout(600); s = await st(page);
+    const sello = await page.evaluate(() => { const el = document.querySelector('.epage .cst[data-id]'); const pg = el && el.closest('.epage'); return pg ? [...document.querySelectorAll('.epage')].indexOf(pg) + 1 : 0; });
+    check('«Colocar el sello» → Editar con el sello en la página 4', s.mode === 'mEdit' && sello === 4, { mode: s.mode, sello });
+    await page.click('#certRemove').catch(() => { }); await page.waitForTimeout(200);
+    await page.click('#mView'); await page.waitForTimeout(300);
+    await page.click('[data-vt="more"]'); await page.waitForTimeout(100);
+    const first = await page.evaluate(() => { const b = document.querySelector('#vMore [data-vt]'); return b && b.dataset.vt + ':' + b.textContent.trim(); });
+    check('«…» empieza por «Firma a mano»', first === 'sign:Firma a mano', first);
+    await page.click('#vMore [data-vt="sign"]'); await page.waitForTimeout(300);
+    check('«Firma a mano» abre la firma en Editar', await page.isVisible('#sigModal') && (await st(page)).mode === 'mEdit');
     await page.keyboard.press('Escape');
 
     // 7. imprimir (se prepara en el propio navegador; el diálogo del sistema se simula)
@@ -196,6 +210,8 @@ const editPage = page => page.evaluate(() => { const s = document.querySelector(
     check('la página cabe a lo ancho, sin desplazamiento lateral', fits);
     const dockLbl = await page.evaluate(() => [...document.querySelectorAll('#vDock .lb')].filter(l => getComputedStyle(l).display !== 'none').map(l => l.textContent));
     if (dev === 'Pixel 7') check('botonera compacta: solo «Editar» con texto', dockLbl.join() === 'Editar', dockLbl);
+    const dockVis = await page.evaluate(() => [...document.querySelectorAll('#vDock [data-vt]')].filter(b => !b.hidden).map(b => b.dataset.vt).join());
+    check('sin AutoFirma en móvil: la botonera lleva la firma a mano', dockVis === 'edit,sign,highlight,text,more', dockVis);
     await page.screenshot({ path: path.join(OUT, 'visor-' + tag + '.png') });
     await page.click('#vbar [data-panel="thumbs"]'); await page.waitForTimeout(400);
     check('miniaturas como cajón deslizante', await page.evaluate(() => document.getElementById('viewView').classList.contains('drawer')) && await page.isVisible('#vBack'));
