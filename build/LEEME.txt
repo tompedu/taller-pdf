@@ -19,7 +19,7 @@ Qué necesita
 Contenido de la carpeta
 -----------------------
   index.html        La aplicación
-  assets/           Estilos y código de la aplicación
+  assets/           Estilos (app.css, fonts.css) y código de la aplicación (app.js, arranque.js)
   vendor/           Librerías (pdf-lib, pdf.js, SortableJS, autoscript de AutoFirma) y sus licencias
   fonts/            Tipografías (alojadas aquí; no se usa Google Fonts)
   favicon.svg       Icono de la pestaña
@@ -31,7 +31,7 @@ Contenido de la carpeta
 
 Instalación en IONOS (unos 10 minutos)
 ---------------------------------------
-1. Descomprime el ZIP en tu ordenador.
+1. Ten a mano la carpeta "taller-pdf" (la genera "npm run build" en dist/taller-pdf).
 
 2. Sube TODO el contenido de la carpeta "taller-pdf" al servidor:
    - Opción A, Webspace Explorer: en el panel de IONOS entra en
@@ -42,13 +42,13 @@ Instalación en IONOS (unos 10 minutos)
      para que se suba también el archivo .htaccess.
 
 3. En el panel de IONOS, ve a Dominios y SSL y crea un subdominio, por
-   ejemplo:  pdf.fundacionsanjuandeavila.org
+   ejemplo:  pdf.colegiosanjuandeavila.com
    y haz que apunte a la carpeta del paso 2 ("Destino: Webspace" > carpeta "pdf").
 
 4. Comprueba que el subdominio tiene certificado SSL activo (en IONOS
    aparece con un candado). Si no, actívalo desde Dominios y SSL.
 
-5. Abre https://pdf.fundacionsanjuandeavila.org y prueba a abrir un PDF.
+5. Abre https://pdf.colegiosanjuandeavila.com y prueba a abrir un PDF.
 
 Comprobación rápida
 -------------------

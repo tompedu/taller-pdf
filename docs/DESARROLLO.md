@@ -5,7 +5,7 @@ Publicada en https://pdf.colegiosanjuandeavila.com/ (IONOS, alojamiento comparti
 el usuario SFTP de la app entra directamente en ella, así que por SFTP es `/`).
 Responsable: Tomás (dirección). Usuarios: profesorado y personal, en ordenador, móvil y iPad.
 
-## Reglas que no se rompen
+## Principios del proyecto
 
 - **Los documentos nunca salen del dispositivo.** Todo se procesa en el navegador. Sin backend, sin base de
   datos, sin PHP, sin analítica, sin cookies. No añadir peticiones de red con contenido de documentos.
@@ -26,7 +26,7 @@ build/htaccess.txt     .htaccess de producción (HTTPS, CSP, caché)
 build/icons/           Iconos de la app y de los accesos directos (los generan mkicons.js / scicons.js)
 afirma/autoscript.js   Cliente @firma 1.10.1 (oficial, GPL/EUPL)
 tests/                 Pruebas con Playwright (necesitan el servidor local en 127.0.0.1:8765)
-docs/visor/            Propuesta de diseño del visor (siguiente tarea)
+docs/visor/            Diseño del modo Ver y capturas del resultado
 ```
 
 `src/taller-pdf.html` también se puede abrir tal cual en un navegador para probar: usa las librerías por CDN.
@@ -37,13 +37,16 @@ docs/visor/            Propuesta de diseño del visor (siguiente tarea)
 npm install
 npx playwright install chromium     # solo la primera vez
 npm run build                       # → dist/taller-pdf
-npm run serve &                     # http://127.0.0.1:8765 (con la misma CSP que IONOS)
-npm run test:imagenes && npm run test:pwa && npm run test:accesos && npm run test:compartir && npm run test:visor
+npm run serve                       # http://127.0.0.1:8765 (con la misma CSP que IONOS)
+npm test                            # compila, arranca el servidor y pasa todas las pruebas
 ```
 
 En Windows no hay `python3`: usa `python build/build_ionos.py` y `python build/serve.py dist/taller-pdf`.
 El servidor bloquea la carpeta `dist`, así que hay que pararlo antes de volver a compilar.
-`test:visor` comprueba cada cosa y termina con error si algo falla; las demás pruebas solo imprimen lo que ven.
+`npm test` (`tests/ejecutar.js`) necesita el puerto 8765 libre: para antes `npm run serve`. Cada prueba imprime
+«ok» o «FALLO» por comprobación (`tests/comprobar.js`) y termina con error si alguna falla. También se puede
+lanzar una sola con el servidor en marcha: `npm run test:visor`, `test:imagenes`, `test:pwa`, `test:accesos`
+o `test:compartir`.
 
 Las pruebas simulan iPad (Safari), Android y escritorio; la hoja de compartir del sistema se simula con
 `navigator.share` falso. Las capturas quedan en `tests/out/`.
@@ -69,17 +72,17 @@ Las pruebas simulan iPad (Safari), Android y escritorio; la hoja de compartir de
 - Compartir: en móvil, hoja del sistema (`navigator.share`); en ordenador, hoja propia con iconos +
   «Más aplicaciones» (panel de Windows/Mac). Exige toque reciente: si caduca, se pide con un botón.
 
-Funciones por funcionalidad y privacidad: documento «Taller PDF: funcionamiento interno y protección de datos».
 
 ## Publicar en IONOS
 
 **Automático:** la Action `.github/workflows/publicar-ionos.yml` se ejecuta al fusionar en `main` (si cambian
 `src/`, `build/`, `afirma/` o `package*.json`) y también a mano desde GitHub › Actions › «Publicar en IONOS» ›
-*Run workflow*. Compila, pasa `test:visor` (si existe) y sube `dist/taller-pdf` por SFTP: primero todo lo
-demás y al final `sw.js` e `index.html`. No borra nada del servidor.
+*Run workflow*. Compila, pasa todas las pruebas (`npm test`) y sube `dist/taller-pdf` por SFTP: primero todo lo
+demás y al final `sw.js` e `index.html`. No borra nada del servidor. En cada pull request hacia `main` solo
+compila y pasa las pruebas, sin publicar.
 
-Configuración en GitHub › Settings › Secrets and variables › Actions (la pone Tomás; nunca en el chat ni en
-el repositorio):
+Configuración en GitHub › Settings › Secrets and variables › Actions (los datos de acceso nunca van en el
+repositorio):
 
 | Tipo | Nombre | Valor |
 |---|---|---|
@@ -97,11 +100,12 @@ normalmente `index.html`, `sw.js`, `assets/app.js`, `assets/app.css` (y `manifes
 o `icons/` si cambian). El build pone `?v=fecha` a CSS/JS y cambia la versión del service worker, así que los
 usuarios reciben la versión nueva al recargar.
 
-## Visor de PDF (hecho: opción C + botonera de la B)
+## Visor de PDF (modo Ver)
 
 Especificación en `docs/visor/README.md`; capturas del resultado en `docs/visor/capturas/`.
 
-## Pendiente
+## Mejoras previstas
 
-- Hoja tipo (membrete) de la fundación: falta que Tomás envíe el modelo.
-- Probar la firma con AutoFirma real y validarla en VALIDe.
+- Hoja tipo con el membrete de la fundación.
+- Validar en VALIDe las firmas hechas con AutoFirma.
+- Dividir `src/taller-pdf.html` en archivos por función (estilos y JavaScript por módulos).
