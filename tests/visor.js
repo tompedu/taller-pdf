@@ -3,7 +3,9 @@
 const { chromium, devices } = require('playwright'); const path = require('path'); const fs = require('fs');
 const { PDFDocument, StandardFonts, PDFName, PDFHexString } = require('@cantoo/pdf-lib');
 const U = 'http://127.0.0.1:8765/', OUT = path.join(__dirname, 'out');
-const MOCK = `window.AutoScript = { setAppName(){}, cargarAppAfirma(){}, sign(){} };`;
+// AutoFirma simulada: guarda lo que recibe y devuelve el mismo PDF con una marca de firma más (/ByteRange)
+const MOCK = `window.__signs = []; window.AutoScript = { setAppName(){}, cargarAppAfirma(){}, sign(b64, alg, fmt, params, ok) {
+  const out = btoa(atob(b64) + String.fromCharCode(10) + '%/ByteRange [0 0 0 0]' + String.fromCharCode(10)); window.__signs.push({ inp: b64, out, params }); setTimeout(() => ok(out), 50); } };`;
 // el sistema operativo entrega el archivo por launchQueue («Abrir con › Taller PDF»): se simula aquí
 const LQ = `Object.defineProperty(window, 'launchQueue', { configurable: true, value: { setConsumer(fn) { window.__lq = fn; } } });`;
 let fails = 0;
@@ -46,6 +48,7 @@ const editPage = page => page.evaluate(() => { const s = document.querySelector(
     console.log('== Escritorio');
     const ctx = await b.newContext({ viewport: { width: 1366, height: 900 } }); const page = await ctx.newPage(); const errs = [];
     page.on('pageerror', e => errs.push(e.message)); await page.addInitScript(MOCK); await page.addInitScript(LQ);
+    await page.route('**/vendor/autoscript.js', r => r.fulfill({ body: '', contentType: 'application/javascript' }));
     await page.goto(U); await page.waitForTimeout(400);
 
     // 1. abrir desde el sistema (launchQueue) → modo Ver en la página 1
@@ -145,6 +148,39 @@ const editPage = page => page.evaluate(() => { const s = document.querySelector(
     await page.screenshot({ path: path.join(OUT, 'editar-sello-otra-pagina.png') });
     await page.keyboard.press('Control+z'); await page.waitForTimeout(300); en = await selloEn();
     check('Deshacer lo devuelve a la página 4', en.n === 4 && en.total === 1, en);
+    // «Insertar y firmar»: se firma en el momento, sin esperar a descargar
+    const firmar = async () => {
+      await page.evaluate(() => document.querySelector('.epage .cst[data-id]').scrollIntoView({ block: 'center' })); await page.waitForTimeout(300);
+      const c = await page.evaluate(() => { const r = document.querySelector('.epage .cst[data-id]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+      await page.mouse.click(c.x, c.y); await page.waitForTimeout(200);
+      const n = await page.evaluate(() => window.__signs.length);
+      await page.click('#ftb [data-signnow]'); await page.waitForFunction(k => window.__signs.length > k && !document.querySelector('.epage .cst[data-id]'), n, { timeout: 15000 }); await page.waitForTimeout(800);
+    };
+    const firmas = () => page.evaluate(() => { const name = document.getElementById('certMiniName').textContent, info = document.getElementById('certMiniInfo').textContent;
+      return { sigs: !document.getElementById('sCert').hidden && name === 'PDF firmado' ? parseInt(info, 10) : 0, sellos: document.querySelectorAll('.epage .cst[data-id]').length, paginas: document.querySelectorAll('.epage').length, name, info }; });
+    await firmar(); let f = await firmas();
+    check('«Insertar y firmar» firma al momento con el sello en la página 4', f.sigs === 1 && f.sellos === 0 && f.paginas === 6 && await page.evaluate(() => /signaturePage=4/.test(window.__signs[0].params)), f);
+    await page.screenshot({ path: path.join(OUT, 'editar-firmado.png') });
+    // segunda firma: se firma el PDF ya firmado tal cual, sin rehacerlo, para conservar la primera
+    await page.click('#dock .tool[data-tool="cert"]'); await page.waitForTimeout(300);
+    check('el diálogo ofrece colocar otro sello', await page.textContent('#certNext') === 'Colocar el sello');
+    await page.click('#certNext'); await page.waitForTimeout(600);
+    await firmar(); f = await firmas();
+    check('se puede añadir una segunda firma', f.sigs === 2 && f.info === '2 firmas digitales', f);
+    check('la segunda firma se hace sobre el PDF ya firmado', await page.evaluate(() => window.__signs[1].inp === window.__signs[0].out));
+    // descargar entrega exactamente el PDF firmado
+    const bajar = async () => { const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#bDownload')]); return { name: dl.suggestedFilename(), b64: require('fs').readFileSync(await dl.path()).toString('base64') }; };
+    let d = await bajar();
+    check('«Descargar» entrega el PDF con las dos firmas', d.name === 'Plan de atención-firmado.pdf' && d.b64 === await page.evaluate(() => window.__signs[1].out), d.name);
+    // seguir editando: avisa de que las firmas se quitarán; Deshacer las recupera
+    await page.click('#dock .tool[data-tool="text"]'); await page.evaluate(() => document.querySelector('.epage').scrollIntoView({ block: 'start' })); await page.waitForTimeout(300);
+    const p1 = await page.evaluate(() => { const r = document.querySelector('.epage').getBoundingClientRect(); return { x: r.x + 80, y: r.y + 80 }; });
+    await page.mouse.click(p1.x, p1.y); await page.keyboard.type('Visto'); await page.keyboard.press('Escape'); await page.click('#dock .tool[data-tool="select"]');
+    await page.waitForTimeout(600); f = await firmas();
+    check('editar un PDF firmado avisa de que las firmas se quitarán', f.sigs === 0 && await page.textContent('#certMiniName') === 'Las firmas se quitarán', f);
+    d = await bajar(); check('al descargarlo ya no lleva firmas', d.name === 'Plan de atención.pdf' && !Buffer.from(d.b64, 'base64').toString('latin1').includes('/ByteRange'), d.name);
+    await page.keyboard.press('Control+z'); await page.waitForTimeout(400); f = await firmas();
+    check('Deshacer recupera el PDF con sus dos firmas', f.sigs === 2, f);
     // «Firma digital» en la barra de Editar, la segunda después de «Mover»
     const tools = await page.evaluate(() => [...document.querySelectorAll('#dock .tool')].filter(b => !b.hidden).map(b => b.dataset.tool).slice(0, 3).join());
     check('barra de Editar: Mover, Firma digital…', tools.startsWith('select,cert'), tools);

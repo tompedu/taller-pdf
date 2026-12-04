@@ -373,6 +373,8 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .ftb button{border:0;background:transparent;color:inherit;border-radius:6px;min-width:30px;height:30px;padding:0 7px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:12.5px}
 .ftb button:hover{background:rgba(255,255,255,.12)}
 .ftb button[aria-pressed="true"]{background:rgba(255,255,255,.22)}
+.ftb button.ftbgo{background:var(--accent);color:#fff;font-weight:600;padding:0 12px}
+.ftb button.ftbgo:hover{background:var(--accent);filter:brightness(1.1)}
 .ftb .v{width:1px;height:20px;background:rgba(255,255,255,.2);margin:0 3px}
 .ftb .sw{width:20px;height:20px;min-width:20px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.25)}
 .ftb .sw[aria-pressed="true"]{border-color:#fff;box-shadow:0 0 0 2px var(--ink) inset}
@@ -651,7 +653,8 @@ body[data-view="work"][data-mode="view"] .toasts{bottom:calc(84px + env(safe-are
       <div class="sec" id="sCert" hidden>
         <h3>Firma con certificado <button class="btn ghost" id="certRemove" style="min-height:30px;padding:4px 10px;font-size:12.5px">Quitar</button></h3>
         <div class="certmini"><svg class="i" viewBox="0 0 24 24" style="color:var(--accent);width:22px;height:22px;flex:none"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span><b id="certMiniName"></b><span id="certMiniInfo" class="stat"></span></span></div>
-        <p class="help">Se firma al descargar. Hazlo como último paso: cualquier cambio posterior en el PDF anula la firma.</p>
+        <p class="help" id="certHelp"></p>
+        <button class="btn primary wide" id="certSignNow">Insertar y firmar</button>
         <button class="btn wide" id="certEdit">Cambiar datos de la firma</button>
       </div>
       <div class="sec" id="sCmp" data-off>
@@ -905,7 +908,7 @@ body[data-view="work"][data-mode="view"] .toasts{bottom:calc(84px + env(safe-are
     <header><h2 id="certTitle">Firmar con certificado digital</h2><button class="ib" id="certClose" aria-label="Cerrar"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
     <div class="content">
       <div class="sec" style="gap:12px">
-        <div class="certcard"><span class="ci"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="m9 10 2 2 4-4"/></svg></span><b>Se firma con AutoFirma</b><span class="d" style="font-size:13px;color:var(--ink-2)">Al descargar se abrirá AutoFirma para que elijas tu certificado: los instalados en este ordenador, el DNIe o una tarjeta.</span></div>
+        <div class="certcard"><span class="ci"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="m9 10 2 2 4-4"/></svg></span><b>Se firma con AutoFirma</b><span class="d" style="font-size:13px;color:var(--ink-2)">Colocas el sello y pulsas «Insertar y firmar»: AutoFirma te pide el certificado (los instalados en este ordenador, el DNIe o una tarjeta). Después puedes añadir más firmas.</span></div>
         <p class="pwmsg bad" id="afirmaOff" hidden>Esta opción solo funciona en la versión publicada en vuestro servidor. En esta vista previa no se puede abrir AutoFirma.</p>
         <p class="pwmsg bad" id="certErr" aria-live="polite"></p>
         <div class="row"><label class="f">Motivo (opcional)<input type="text" id="afReason" placeholder="Ej.: Conforme"></label><label class="f">Lugar (opcional)<input type="text" id="afLoc" placeholder="Ej.: Ávila"></label></div>
@@ -1084,7 +1087,12 @@ const itemById = (pg, id) => pg && pg.items.find(i => i.id === id);
 
 /* historial */
 const snap = () => structuredClone(state.pages.map(p => ({ ...p })));
-function pushHist(s) { state.hist.push(s || snap()); if (state.hist.length > 80) state.hist.shift(); state.redo = []; syncUndo(); }
+function pushHist(s) {
+  const signed = !s && signedSource();
+  state.hist.push(s || snap()); if (state.hist.length > 80) state.hist.shift(); state.redo = []; syncUndo();
+  // cambiar un PDF ya firmado: se avisa una vez de que las firmas no se conservarán
+  if (signed && !signed.warned) setTimeout(() => { if (!signedSource()) { signed.warned = true; toast('Has cambiado un PDF firmado: al descargarlo se quitarán las firmas. Para conservarlas, deshaz el cambio.'); } syncCertUI(); }, 300);
+}
 function restore(s) {
   state.pages = s; const keys = new Set(s.map(p => p.key));
   for (const k of [...state.sel]) if (!keys.has(k)) state.sel.delete(k);
@@ -1114,7 +1122,7 @@ async function addPdfSource(name, bytes, flags = {}) {
   }
   const id = nid('s');
   let perms = null; try { perms = await doc.getPermissions(); } catch { }
-  state.sources.set(id, { id, name, bytes, doc, lib: null, password, encrypted: password != null || perms != null, ...flags });
+  state.sources.set(id, { id, name, bytes, doc, lib: null, password, encrypted: password != null || perms != null, sigs: countSigs(bytes), ...flags });
   const out = [];
   for (let i = 0; i < doc.numPages; i++) {
     const p = await doc.getPage(i + 1); const [x1, y1, x2, y2] = p.view;
@@ -1671,7 +1679,7 @@ function refreshPage(key) {
   renderLayers(key);
   const pg = pageByKey(key); const i = state.pages.indexOf(pg); const st = settings(); const n = state.pages.length;
   const s = stEls.get(key); if (s) s.querySelector('.ov').innerHTML = layersHtml(pg, false) + stampsHtml(pg, i, n, st);
-  placeFtb();
+  placeFtb(); syncCertUI();
 }
 
 /* herramientas */
@@ -2010,7 +2018,7 @@ function placeFtb() {
     h += swatches(INK, it.color, 'color');
     if (it.type !== 'mark') h += '<span class="v"></span>' + [1, 2, 4].map(w => '<button data-sw="' + w + '" aria-pressed="' + (it.sw === w) + '" aria-label="Grosor ' + w + '"><svg viewBox="0 0 24 24"><path d="M4 12h16" stroke="currentColor" stroke-width="' + (w + .5) + '" stroke-linecap="round"/></svg></button>').join('');
   }
-  if (it.type === 'certstamp') h += '<span style="padding:0 8px;font-size:12.5px">Sello de la firma digital</span><span class="v"></span><button data-del class="danger" aria-label="Quitar el sello" title="Quitar el sello (la firma se mantiene, sin sello visible)">' + ftbIcon.del + '</button>';
+  if (it.type === 'certstamp') h += '<span style="padding:0 8px;font-size:12.5px">Sello de la firma digital</span><span class="v"></span><button data-signnow class="ftbgo">Insertar y firmar</button><button data-del class="danger" aria-label="Quitar el sello" title="Quitar el sello (no se firma)">' + ftbIcon.del + '</button>';
   else h += (h ? '<span class="v"></span>' : '') + '<button data-dup aria-label="Duplicar" title="Duplicar">' + ftbIcon.dup + '</button><button data-del class="danger" aria-label="Eliminar" title="Eliminar (Supr)">' + ftbIcon.del + '</button>';
   ftb.innerHTML = h; ftb.hidden = false;
   const el = epEls.get(sel.key); if (!el) { ftb.hidden = true; return; }
@@ -2024,6 +2032,7 @@ addEventListener('scroll', () => { if (!ftb.hidden) placeFtb(); }, { passive: tr
 ftb.addEventListener('pointerdown', e => e.preventDefault());
 ftb.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const sel = state.item; const pg = pageByKey(sel.key); const it = itemById(pg, sel.id); if (!it) return;
+  if (b.hasAttribute('data-signnow')) { signNow(); return; }
   if (b.hasAttribute('data-del')) { deleteItem(); return; }
   if (b.hasAttribute('data-dup')) { finishEdit(); const c = structuredClone(it); delete c.blockId; c.id = nid('i'); moveItem(c, 10, 10); if (c.cover) { delete c.cover; delete c.bg; } addItem(sel.key, c); return; }
   const editingThis = state.editing && state.editing.id === it.id;
@@ -2198,52 +2207,95 @@ const AFIRMA_OK = !!window.AutoScript && !IS_MOBILE_OS;
 // en móviles AutoFirma no existe: no se inicializa (evita el aviso «Acceda desde un PC» al abrir la app)
 if (window.AutoScript && !IS_MOBILE_OS) { try { AutoScript.setAppName && AutoScript.setAppName('Taller PDF'); AutoScript.cargarAppAfirma(); } catch (e) { console.error(e); } }
 const certModal = $('#certModal');
+// firmas que ya lleva un PDF (las que añade AutoFirma o las que traía el archivo)
+function countSigs(bytes) { try { return (new TextDecoder('latin1').decode(bytes).match(/\/ByteRange\s*\[/g) || []).length; } catch { return 0; } }
+function pendingStamp() { for (const pg of state.pages) { const it = pg.items.find(i => i.type === 'certstamp'); if (it) return { pg, it }; } return null; }
+// el documento está tal cual se abrió (o tal cual lo devolvió AutoFirma): se firma y se descarga sin rehacerlo,
+// así se conservan las firmas que ya tiene y se pueden añadir más
+function intactSource() {
+  const ids = new Set(state.pages.map(p => p.srcId)); if (ids.size !== 1) return null;
+  const s = state.sources.get([...ids][0]); if (!s || s.encrypted || s.broken || s.isSample) return null;
+  if (state.pages.length !== s.doc.numPages || state.pages.some((p, i) => p.idx !== i || p.rot || p.items.some(it => it.type !== 'certstamp'))) return null;
+  const st = settings(); if ((st.wm.on && st.wm.text) || st.num.on || $('#cmpOn').checked || $('#pwOn').checked) return null;
+  return s;
+}
+function signedSource() { const s = intactSource(); return s && s.sigs ? s : null; }
+function lostSigs() { return !signedSource() && state.pages.some(p => (state.sources.get(p.srcId) || {}).sigs); }
 function openCert() {
   if (!state.pages.length) { toast('Abre primero el PDF que quieres firmar.'); return; }
-  const c = state.cert;
+  const c = state.cert || state.lastCert;
   $('#afReason').value = c ? c.reason : ''; $('#afLoc').value = c ? c.location : ''; $('#afVisible').checked = c ? c.visible : true;
   if (IS_MOBILE_OS) $('#afirmaOff').textContent = 'La firma con certificado necesita AutoFirma, que solo existe para ordenadores (Windows, Mac o Linux). Abre Taller PDF en un ordenador para firmar con tu certificado. Desde aquí puedes firmar a mano.';
-  $('#afirmaOff').hidden = AFIRMA_OK; $('#certErr').textContent = ''; $('#certNext').disabled = !AFIRMA_OK; syncCertNext();
+  $('#afirmaOff').hidden = AFIRMA_OK; $('#certErr').textContent = lostSigs() ? 'Has cambiado el documento después de firmarlo: si firmas ahora, se quitarán las firmas anteriores.' : ''; $('#certNext').disabled = !AFIRMA_OK; syncCertNext();
   certModal.hidden = false; document.body.classList.add('noscroll');
 }
 function closeCert() { certModal.hidden = true; document.body.classList.remove('noscroll'); }
-function syncCertNext() { $('#certNext').textContent = $('#afVisible').checked ? 'Colocar el sello' : 'Firmar con AutoFirma'; }
+function syncCertNext() { $('#certNext').textContent = pendingStamp() && $('#afVisible').checked ? 'Guardar los datos' : $('#afVisible').checked ? 'Colocar el sello' : 'Firmar ahora'; }
 $('#afVisible').addEventListener('change', syncCertNext);
 $('#certClose').onclick = closeCert; $('#certCancel').onclick = closeCert;
 certModal.addEventListener('pointerdown', e => { if (e.target === certModal) closeCert(); });
 $('#certNext').onclick = () => {
   if (!AFIRMA_OK) return;
   if (pwState().on) { $('#certErr').textContent = 'La firma con certificado no se puede combinar con la contraseña. Desactiva «Proteger con contraseña» para firmar.'; return; }
-  const had = state.cert;
-  state.cert = { reason: $('#afReason').value.trim(), location: $('#afLoc').value.trim(), visible: $('#afVisible').checked };
+  const ps = pendingStamp();
+  state.cert = state.lastCert = { reason: $('#afReason').value.trim(), location: $('#afLoc').value.trim(), visible: $('#afVisible').checked };
   closeCert();
-  const stamps = state.pages.filter(p => p.items.some(i => i.type === 'certstamp'));
   if (!state.cert.visible) {
-    if (stamps.length) { pushHist(); stamps.forEach(p => p.items = p.items.filter(i => i.type !== 'certstamp')); }
-    syncCertUI(); renderAll(); exportList(state.pages, baseName() + '-firmado.pdf'); return;
+    if (ps) { pushHist(); state.pages.forEach(p => p.items = p.items.filter(i => i.type !== 'certstamp')); renderAll(); }
+    signNow(); return;
   }
-  if (stamps.length) { stamps.forEach(p => p.items.forEach(i => { if (i.type === 'certstamp') i.h = certStampH(i); })); syncCertUI(); renderAll(); if (had) { toast('Datos de la firma actualizados.'); return; } }
+  if (ps) { ps.it.h = certStampH(ps.it); renderAll(); toast('Datos de la firma actualizados.'); return; }
   if (state.mode !== 'edit' || state.view !== 'work') setMode('edit');
   if (state.tool !== 'select') setTool('select');
   const key = state.current || state.pages[state.pages.length - 1].key; const pg = pageByKey(key); const [Dw, Dh] = dispDims(pg);
-  if (!stamps.length) {
-    const it = { type: 'certstamp', w: 190, x: 0, y: 0, h: 0 }; it.h = certStampH(it); it.x = Dw - it.w - 40; it.y = Dh - it.h - 60;
-    addItem(key, it);
-  }
-  syncCertUI();
+  // si el PDF ya tiene firmas, el sello nuevo se coloca más arriba para no taparlas
+  const prev = (state.sources.get(pg.srcId) || {}).sigs || 0;
+  const it = { type: 'certstamp', w: 190, x: 0, y: 0, h: 0 }; it.h = certStampH(it); it.x = Dw - it.w - 40; it.y = Math.max(20, Dh - it.h - 60 - prev * (it.h + 14));
+  addItem(key, it);
   requestAnimationFrame(() => { const el = $('.epage .cst[data-id]'); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(placeFtb, 450); } });
-  toast('Arrastra el sello a su sitio y pulsa «Descargar firmado».');
+  toast('Arrastra el sello a su sitio y pulsa «Insertar y firmar».');
 };
+// se firma en el momento: el PDF que devuelve AutoFirma pasa a ser el documento abierto.
+// Después se puede añadir otra firma (se firma ese mismo PDF, sin rehacerlo), seguir editando o descargar.
+let signing = false;
+async function signNow() {
+  if (!AFIRMA_OK || signing) return;
+  finishEdit();
+  if (pwState().on) { toast('La firma con certificado no se puede combinar con la contraseña. Desactiva «Proteger con contraseña» para firmar.', { err: true }); return; }
+  const ps = pendingStamp(); if (!state.cert) state.cert = { reason: '', location: '', ...state.lastCert, visible: !!ps };
+  signing = true; await busy('Preparando el PDF para firmar…');
+  try {
+    let bytes; const src = intactSource();
+    if (src) {
+      bytes = src.bytes; lastSig = null;
+      if (ps) { const lib = await getLib(src.id), p = lib.getPage(ps.pg.idx), R = totalRot(ps.pg), cache = { pageIndex: ps.pg.idx, R }; await drawCertStamp(null, p, ps.it, frameOf(p, R), null, cache); lastSig = cache.sigWidget; }
+    } else bytes = await buildPdf(state.pages);
+    const signed = await afirmaSign(bytes);
+    $('#busyMsg').textContent = 'Abriendo el PDF firmado…';
+    const idx = Math.max(0, state.pages.findIndex(p => p.key === state.current));
+    const pages = await addPdfSource(baseName() + '.pdf', signed);
+    pushHist(); state.pages = pages; state.sel.clear(); state.item = null; state.cert = null;
+    state.current = (pages[idx] || pages[0]).key;
+    unbusy(); renderAll();
+    const n = state.sources.get(pages[0].srcId).sigs;
+    toast((n > 1 ? 'Firmado (' + n + ' firmas).' : 'Firmado.') + ' Puedes añadir otra firma, seguir editando o descargarlo.');
+  } catch (e) { unbusy(); if (!e.quiet) console.error(e); toast(e.message || String(e), { err: !e.quiet }); }
+  finally { signing = false; }
+}
 function syncCertUI() {
-  const c = state.cert; $('#sCert').hidden = !c;
-  if (c) { $('#certMiniName').textContent = 'Con AutoFirma'; $('#certMiniInfo').textContent = 'Elegirás el certificado al descargar' + (c.visible ? ' · con sello visible' : ' · sin sello visible'); }
+  const ps = pendingStamp(), ss = !ps && signedSource(), lost = !ps && !ss && lostSigs();
+  $('#sCert').hidden = !(ps || ss || lost);
+  $('#certSignNow').hidden = !ps; $('#certRemove').hidden = !ps;
+  if (ps) { $('#certMiniName').textContent = 'Sello colocado, sin firmar'; $('#certMiniInfo').textContent = 'Arrástralo a su sitio en la página'; $('#certHelp').textContent = 'Pulsa «Insertar y firmar»: AutoFirma te pedirá el certificado. Después podrás añadir otra firma, seguir editando o descargar el PDF.'; $('#certEdit').textContent = 'Cambiar datos de la firma'; }
+  else if (ss) { $('#certMiniName').textContent = 'PDF firmado'; $('#certMiniInfo').textContent = ss.sigs === 1 ? '1 firma digital' : ss.sigs + ' firmas digitales'; $('#certHelp').textContent = 'Puedes añadir otra firma o descargarlo. Si cambias el documento, las firmas se quitarán al descargarlo.'; $('#certEdit').textContent = 'Añadir otra firma'; }
+  else if (lost) { $('#certMiniName').textContent = 'Las firmas se quitarán'; $('#certMiniInfo').textContent = 'El documento ha cambiado después de firmarlo'; $('#certHelp').textContent = 'Deshaz los cambios para conservar las firmas, o vuelve a firmar al terminar.'; $('#certEdit').textContent = 'Volver a firmar'; }
   syncPw();
 }
 $('#certRemove').onclick = () => {
-  const had = state.pages.some(p => p.items.some(i => i.type === 'certstamp'));
-  if (had) { pushHist(); state.pages.forEach(p => p.items = p.items.filter(i => i.type !== 'certstamp')); }
-  state.cert = null; syncCertUI(); renderAll(); toast('Firma con certificado quitada.');
+  if (pendingStamp()) { pushHist(); state.pages.forEach(p => p.items = p.items.filter(i => i.type !== 'certstamp')); }
+  state.cert = null; renderAll(); toast('Sello quitado: no se ha firmado.');
 };
+$('#certSignNow').onclick = () => signNow();
 $('#certEdit').onclick = openCert;
 
 /* ---- AutoFirma ---- */
@@ -2734,7 +2786,7 @@ async function drawItems(out, p, pg, R, fr, cache) {
   const font = async (k, b) => { const key = k + (b ? 'b' : ''); if (!cache.fonts[key]) cache.fonts[key] = await out.embedFont(StandardFonts[FONTS[k].std[b ? 1 : 0]]); return cache.fonts[key]; };
   const svg = (d, o) => p.drawSvgPath(d, { x: origin.x, y: origin.y, rotate: rot, ...o });
   const vec = pg.items.filter(i => i.type !== 'text' && i.type !== 'certstamp'), txt = pg.items.filter(i => i.type === 'text');
-  const stamps = state.cert ? pg.items.filter(i => i.type === 'certstamp') : [];
+  const stamps = pg.items.filter(i => i.type === 'certstamp');
   for (const it of vec) {
     if (it.type === 'image') {
       let img = cache.imgs.get(it.src); if (!img) { const b = dataUrlBytes(it.src); img = it.src.startsWith('data:image/png') ? await out.embedPng(b) : await out.embedJpg(b); cache.imgs.set(it.src, img); }
@@ -2769,6 +2821,14 @@ async function rasterize(pg) {
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
   return { bytes: new Uint8Array(await blob.arrayBuffer()), Dw, Dh };
 }
+// al rehacer un PDF firmado la firma deja de existir: se quita también su sello, para no dejar un sello sin firma detrás
+function dropSigWidgets(p) {
+  const { PDFName, PDFArray, PDFDict } = PDFLib; const ctx = p.doc.context, FT = PDFName.of('FT'), PAR = PDFName.of('Parent'), SIG = PDFName.of('Sig');
+  const annots = p.node.lookupMaybe(PDFName.of('Annots'), PDFArray); if (!annots) return;
+  const isSig = d => { for (let k = 0; d instanceof PDFDict && k < 6; k++) { const ft = d.get(FT); if (ft) return ft === SIG; d = ctx.lookup(d.get(PAR)); } return false; };
+  const keep = annots.asArray().filter(r => !isSig(ctx.lookup(r)));
+  if (keep.length !== annots.size()) p.node.set(PDFName.of('Annots'), ctx.obj(keep));
+}
 async function buildPdf(list) {
   const st = settings(); const out = await PDFDocument.create(); const cache = { fonts: {}, imgs: new Map(), signDate: new Date(), sigWidget: null, rebuilt: 0 };
   const helv = await out.embedFont(StandardFonts.Helvetica), helvB = await out.embedFont(StandardFonts.HelveticaBold); cache.fonts.helv = helv; cache.fonts.helvb = helvB;
@@ -2793,6 +2853,7 @@ async function buildPdf(list) {
       await drawItems(out, p, { items: pg.items.filter(it => !(it.type === 'whiteout' && it.secure)) }, 0, fr, cache);
     } else {
       p = copied[i]; out.addPage(p); R = totalRot(pg); p.setRotation(degrees(R)); fr = frameOf(p, R);
+      if (state.sources.get(pg.srcId).sigs) dropSigWidgets(p);
       cache.pageIndex = i; cache.R = R;
       await drawItems(out, p, pg, R, fr, cache);
     }
@@ -2816,7 +2877,6 @@ async function buildPdf(list) {
   lastBuild = { rebuilt: cache.rebuilt, saved: 0 };
   if ($('#cmpOn').checked) { $('#busyMsg').textContent = 'Reduciendo las imágenes…'; lastBuild.saved = await compressImages(out, CMP[$('input[name=cl]:checked').value]); }
   lastSig = cache.sigWidget ? { pageIndex: cache.sigWidget.pageIndex, rect: cache.sigWidget.rect, R: cache.sigWidget.R, k: cache.sigWidget.k } : null;
-  if (state.cert) return afirmaSign(await out.save());
   const pw = pwState();
   if (pw.on) {
     const noCopy = $('#pwNoCopy').checked;
@@ -2838,7 +2898,7 @@ function pwState() {
 }
 function pwGuard() {
   const s = pwState();
-  if (s.on && state.cert) { toast('La firma con certificado no se puede combinar con la contraseña. Desactiva una de las dos.', { err: true }); if (state.view !== 'work' || state.mode !== 'org') setMode('org'); setTab('dl'); return false; }
+  if (s.on && pendingStamp()) { toast('La firma con certificado no se puede combinar con la contraseña. Desactiva una de las dos.', { err: true }); if (state.view !== 'work' || state.mode !== 'org') setMode('org'); setTab('dl'); return false; }
   if (s.ok) return true;
   if (state.mode !== 'org' || state.view !== 'work') setMode('org');
   setTab('dl'); $('#pwMsg').textContent = s.msg; $('#pwMsg').className = 'pwmsg bad';
@@ -2850,7 +2910,7 @@ function syncPw() {
   const s = pwState(); const m = $('#pwMsg');
   if (!s.on) m.textContent = ''; else if (s.ok) { m.textContent = 'Lista: los PDF se descargarán protegidos.'; m.className = 'pwmsg good'; }
   else if ($('#pw1').value || $('#pw2').value) { m.textContent = s.msg; m.className = 'pwmsg bad'; } else m.textContent = '';
-  const signed = !!state.cert;
+  const signed = !!signedSource();
   $('#bSave').innerHTML = '<svg class="i" viewBox="0 0 24 24">' + (signed ? '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/>' : s.on ? '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>' : '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>') + '</svg>' + (signed ? 'Descargar PDF firmado' : s.on ? 'Descargar PDF protegido' : 'Descargar PDF');
   $('.dllbl').textContent = signed ? 'Descargar firmado' : s.on ? 'Descargar protegido' : 'Descargar';
 }
@@ -2859,8 +2919,13 @@ $('#pw1').addEventListener('input', syncPw); $('#pw2').addEventListener('input',
 $('#pwEye').onclick = () => { const show = $('#pw1').type === 'password'; $('#pw1').type = $('#pw2').type = show ? 'text' : 'password'; $('#pwEye').setAttribute('aria-label', show ? 'Ocultar la contraseña' : 'Mostrar la contraseña'); };
 async function exportList(list, filename, share) {
   finishEdit(); if (!list.length) return; if (!pwGuard()) return;
+  if (pendingStamp()) toast('El sello de la firma digital no se incluye hasta que pulses «Insertar y firmar».');
+  // PDF firmado y sin cambios: se entrega tal cual lo devolvió AutoFirma, con todas sus firmas
+  const ss = list === state.pages && signedSource();
+  if (ss) { if (share) await shareFiles([{ name: filename, data: ss.bytes }], filename); else await offerFile(filename, ss.bytes); return; }
+  if (list.some(p => (state.sources.get(p.srcId) || {}).sigs)) toast('Las firmas digitales se han quitado de esta copia porque el documento ha cambiado después de firmarlo.');
   await busy(list.length > 20 ? 'Preparando ' + list.length + ' páginas…' : 'Preparando el PDF…');
-  let bytes; try { bytes = await buildPdf(list); } catch (e) { unbusy(); if (!e.quiet) console.error(e); if (e.quiet) toast(e.message); else toast((state.cert ? '' : 'No se ha podido crear el PDF. ') + (e.message || e), { err: true }); return; }
+  let bytes; try { bytes = await buildPdf(list); } catch (e) { unbusy(); if (!e.quiet) console.error(e); if (e.quiet) toast(e.message); else toast('No se ha podido crear el PDF. ' + (e.message || e), { err: true }); return; }
   unbusy(); if (share) await shareFiles([{ name: filename, data: bytes }], filename); else await offerFile(filename, bytes);
   if (lastBuild.rebuilt) toast((lastBuild.rebuilt === 1 ? '1 página dañada se ha guardado' : lastBuild.rebuilt + ' páginas dañadas se han guardado') + ' como imagen para poder recuperarla' + (lastBuild.rebuilt === 1 ? '' : 's') + '.');
   if ($('#cmpOn').checked) {
@@ -2868,7 +2933,7 @@ async function exportList(list, filename, share) {
     toast(bytes.length < orig ? 'Tamaño: ' + fmtSize(orig) + ' → ' + fmtSize(bytes.length) + ' (' + Math.round((1 - bytes.length / orig) * 100) + ' % menos).' : 'Este PDF ya estaba optimizado: no se ha podido reducir más (' + fmtSize(bytes.length) + ').');
   }
 }
-const outName = (suffix = '') => baseName() + suffix + (state.cert ? '-firmado' : '') + '.pdf';
+const outName = (suffix = '') => baseName() + suffix + (!suffix && signedSource() && !/-firmado$/i.test(baseName()) ? '-firmado' : '') + '.pdf';
 $('#bSave').onclick = () => exportList(state.pages, outName());
 $('#bDownload').onclick = () => exportList(state.pages, outName());
 $('#bSaveSel').onclick = () => exportList(state.pages.filter(p => state.sel.has(p.key)), outName('-seleccion'));
@@ -2885,7 +2950,7 @@ async function runSplit(share) {
     for (let r = 0; r < ranges.length; r++) {
       const [a, b] = ranges[r]; await busy('Creando el archivo ' + (r + 1) + ' de ' + ranges.length + '…');
       const pa = String(a).padStart(pad, '0'), pb = String(b).padStart(pad, '0');
-      files.push({ name: base + '_' + (a === b ? 'p' + pa : 'p' + pa + '-' + pb) + (state.cert ? '-firmado' : '') + '.pdf', data: await buildPdf(state.pages.slice(a - 1, b)) });
+      files.push({ name: base + '_' + (a === b ? 'p' + pa : 'p' + pa + '-' + pb) + '.pdf', data: await buildPdf(state.pages.slice(a - 1, b)) });
     }
   } catch (e) { unbusy(); console.error(e); toast('No se ha podido separar el documento. ' + (e.message || e), { err: true }); return; }
   unbusy();
@@ -3259,6 +3324,7 @@ function renderAll() {
   if (state.mode === 'org') { const groups = splitGroups(); renderGrid(st, groups && !groups.err ? groups.g : null); updateOrgChrome(groups); }
   else if (state.mode === 'view') { renderView(); updateOrgChrome(null); }
   else { renderEdit(); updateOrgChrome(null); }
+  syncCertUI();
   syncUndo();
 }
 

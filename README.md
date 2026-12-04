@@ -38,7 +38,7 @@ En Windows, si la instalas con un navegador compatible, puedes elegir Taller PDF
 
 ### Firmar con certificado digital
 
-Abre el PDF desde un ordenador con AutoFirma instalada y elige **Firma digital**. Puedes colocar un sello visible en la página que necesites o firmar sin sello. AutoFirma te pedirá que selecciones el certificado y devolverá el PDF firmado en formato PAdES.
+Abre el PDF desde un ordenador con AutoFirma instalada y elige **Firma digital**. Puedes colocar un sello visible en la página que necesites o firmar sin sello. Al pulsar **Insertar y firmar**, AutoFirma te pedirá que selecciones el certificado y el PDF queda firmado en formato PAdES. Después puedes añadir más firmas, por ejemplo la de otra persona, y descargarlo cuando quieras. Si cambias el documento después de firmarlo, las firmas se quitan al descargarlo; con Deshacer se recuperan.
 
 Desde el móvil y la tableta puedes añadir una firma manuscrita. Para usar el certificado, abre la versión publicada por HTTPS en un ordenador con AutoFirma. Taller PDF pide desactivar la protección por contraseña antes de firmar con certificado.
 

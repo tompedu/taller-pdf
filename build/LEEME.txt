@@ -92,7 +92,7 @@ Usa los certificados instalados en el ordenador (Windows, Chrome, Edge,
 Firefox), el DNIe o una tarjeta, a través de AutoFirma.
 - Cada ordenador necesita AutoFirma instalada. Es gratuita:
   https://firmaelectronica.gob.es  > Descargas > AutoFirma.
-- Al pulsar "Descargar firmado", el navegador preguntará si quiere abrir
+- Al pulsar "Insertar y firmar", el navegador preguntará si quiere abrir
   AutoFirma: marca "Permitir siempre" y pulsa "Abrir". Chrome y Edge
   pueden preguntar también si el sitio puede acceder a "aplicaciones de
   este dispositivo" o a "la red local": pulsa "Permitir" (es como la web
